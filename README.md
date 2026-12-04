@@ -4,7 +4,7 @@ This project is not affiliated with Discord. It is a single-purpose browser for 
 
 A frameless Windows window around the official Discord web app (`discord.com/app`), with collapsible server and channel lists and no minimum window size.
 
-It is an Electron shell. Discord's own page runs unmodified: the shell injects CSS only, never script, and never touches the account token or the API.
+It is an Electron shell. Discord's own page runs unmodified: the shell injects CSS only, never script, and never touches the account token or the API. Its own control lives in a separate view drawn over the page.
 
 ## Install or update
 
@@ -28,11 +28,12 @@ The Electron version is pinned in `scripts/install.sh`. To move to a newer relea
 | Ctrl+R or F5 | Reload |
 | F12 | Developer tools |
 
-Right-clicking the top bar opens all of the actions as a menu. Drag the top bar to move the window.
+The small diagram of the window at the left end of the top bar shows and toggles the lists: click its first cell for the server list, its second for the channel list. A filled cell means that list is shown. Right-clicking the top bar opens all of the actions as a menu. Drag the top bar to move the window.
 
 ## Layout
 
 - `app/main.js`: the shell (window, hotkeys, permissions, stylesheet injection).
+- `app/controls/`: the layout map at the left end of the top bar (the shell's own page, with its preload).
 - `app/css/base.css`: always applied (drag strip, room in the top bar for the window controls).
 - `app/css/servers-collapsed.css`, `app/css/channels-collapsed.css`: applied while the matching list is hidden.
 - `scripts/install.sh`: installer and updater.
@@ -46,4 +47,4 @@ Window position, zoom and collapse state are kept in `%APPDATA%\discord-shell\st
 
     bash scripts/smoke.sh
 
-Opens the shell on Discord's login page with a throwaway profile for about 30 seconds and checks page load, hotkeys, stylesheet injection and removal, zoom, drag regions and the window controls. It runs the files in this repo on its own copy of the runtime, so the installed app can stay open. It does not sign in, so it cannot check the selectors against Discord's signed-in layout.
+Opens the shell on Discord's login page with a throwaway profile for about 30 seconds and checks page load, hotkeys, clicks on the layout map, stylesheet injection and removal, zoom, drag regions and the window controls. It runs the files in this repo on its own copy of the runtime, so the installed app can stay open. It does not sign in, so it cannot check the selectors against Discord's signed-in layout.
