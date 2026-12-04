@@ -1,0 +1,10 @@
+/* Server list hidden. Its grid column is min-content, so the column closes up. */
+:is([class^="sidebar_"], [class*=" sidebar_"]) :is([class^="guilds_"], [class*=" guilds_"]) {
+  display: none !important;
+}
+
+/* The channel list is now the left edge: drop its divider and rounded corner. */
+:is([class^="sidebar_"], [class*=" sidebar_"]) > :is([class^="sidebarList_"], [class*=" sidebarList_"]) {
+  border-inline-start: none !important;
+  border-start-start-radius: 0 !important;
+}

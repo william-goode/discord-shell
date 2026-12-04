@@ -1,0 +1,48 @@
+# discord-shell
+
+A frameless Windows window around the official Discord web app (`discord.com/app`), with collapsible server and channel lists and no minimum window size.
+
+It is an Electron shell. Discord's own page runs unmodified: the shell injects CSS only, never script, and never touches the account token or the API. Its own buttons live in a separate view drawn over the page.
+
+## Install or update
+
+From WSL:
+
+    bash scripts/install.sh
+
+This installs to `%LOCALAPPDATA%\Programs\discord-shell` and writes a Start Menu shortcut named "Discord Shell". Run it again after editing anything under `app/`; that is safe while the app is open, and a reload (Ctrl+R) picks up CSS changes.
+
+The Electron version is pinned in `scripts/install.sh`. To move to a newer release, close the app and run:
+
+    ELECTRON_VERSION=x.y.z bash scripts/install.sh
+
+## Controls
+
+| Key | Action |
+| --- | --- |
+| Ctrl+1 | Show or hide the server list |
+| Ctrl+2 | Show or hide the channel list |
+| Ctrl+= / Ctrl+- / Ctrl+0 | Zoom in / out / reset |
+| Ctrl+R or F5 | Reload |
+| F12 | Developer tools |
+
+The two buttons to the left of minimize, maximize and close show or hide the server list and the channel list; a dimmed button means its list is hidden. Right-clicking the top bar opens all of the actions as a menu. Drag the top bar to move the window.
+
+## Layout
+
+- `app/main.js`: the shell (window, hotkeys, permissions, stylesheet injection).
+- `app/controls/`: the two buttons beside the window controls (the shell's own page, with its preload).
+- `app/css/base.css`: always applied (drag strip, room in the top bar for the window controls and the buttons).
+- `app/css/servers-collapsed.css`, `app/css/channels-collapsed.css`: applied while the matching list is hidden.
+- `scripts/install.sh`: installer and updater.
+- `scripts/smoke.sh`, `scripts/smoke.js`: smoke test.
+
+The stylesheets match Discord's hashed class names by prefix (`sidebarList_…`). If Discord renames a class, the matching rule stops applying; fix the selector in the CSS file.
+
+Window position, zoom and collapse state are kept in `%APPDATA%\discord-shell\state.json`; the log is `shell.log` beside it.
+
+## Smoke test
+
+    bash scripts/smoke.sh
+
+Opens the shell on Discord's login page with a throwaway profile for about 30 seconds and checks page load, hotkeys, clicks on the two buttons, stylesheet injection and removal, zoom, drag regions and the window controls. It runs the files in this repo on its own copy of the runtime, so the installed app can stay open. It does not sign in, so it cannot check the selectors against Discord's signed-in layout.

@@ -1,0 +1,7 @@
+{
+  "name": "discord-shell",
+  "version": "0.1.0",
+  "description": "Frameless window around the official Discord web app, with collapsible server and channel lists.",
+  "main": "main.js",
+  "private": true
+}

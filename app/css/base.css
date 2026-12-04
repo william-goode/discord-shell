@@ -1,0 +1,28 @@
+/* Always applied. Selectors match Discord's hashed class names by prefix
+   (for example "bar_3zSH5d"), so they survive hash changes but not renames. */
+
+/* Fallback drag strip. Discord's top bar is already a drag region once signed
+   in; pages without it (login, loading) have none. It sits first in document
+   and paint order so that Discord's own no-drag buttons still carve it out. */
+html::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: env(titlebar-area-width, 100vw);
+  height: 14px;
+  z-index: -1;
+  -webkit-app-region: drag;
+}
+
+/* Keep the top bar's right-hand buttons clear of the native window controls,
+   which are drawn over the top-right corner of the page, and of the shell's
+   own controls strip beside them (64px: CONTROLS_WIDTH in main.js). */
+:is([class^="base_"], [class*=" base_"]) > :is([class^="bar_"], [class*=" bar_"]) {
+  padding-inline-end: calc(100vw - env(titlebar-area-width, 100vw) + 64px + 12px) !important;
+}
+
+:is([class^="base_"], [class*=" base_"]) > :is([class^="bar_"], [class*=" bar_"])
+  :is([class^="leadingGrow_"], [class*=" leadingGrow_"]) + :is([class^="trailing_"], [class*=" trailing_"]) {
+  inset-inline-end: calc(100vw - env(titlebar-area-width, 100vw) + 64px + 12px) !important;
+}

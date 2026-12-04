@@ -1,0 +1,5 @@
+/* Channel list (or DM list) hidden. Its grid column is min-content, so the column closes up. */
+:is([class^="sidebar_"], [class*=" sidebar_"]) > :is([class^="sidebarList_"], [class*=" sidebarList_"]),
+:is([class^="sidebar_"], [class*=" sidebar_"]) :is([class^="sidebarResizeHandle_"], [class*=" sidebarResizeHandle_"]) {
+  display: none !important;
+}
