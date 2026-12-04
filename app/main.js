@@ -4,17 +4,14 @@
 //
 // The page itself is never scripted: the only thing injected into it is CSS,
 // and every control (hotkeys, the right-click menu on the top bar) is handled
-// here in the main process. The two buttons beside the window controls are a
-// separate view with the shell's own page, drawn over Discord's.
+// here in the main process.
 
 const {
   app,
   BrowserWindow,
   Menu,
-  WebContentsView,
   clipboard,
   desktopCapturer,
-  ipcMain,
   screen,
   session,
   shell,
@@ -28,8 +25,6 @@ const APP_USER_MODEL_ID = 'local.discord-shell';
 const SHORTCUT_NAME = 'Discord Shell.lnk';
 const BACKGROUND = '#1a1a1e';
 const TOP_BAR_HEIGHT = 32; // Discord's --custom-app-top-bar-height, in CSS px
-const CONTROLS_WIDTH = 64; // the shell's two buttons, in CSS px; base.css reserves the same
-const WINDOW_CONTROLS_WIDTH = 138; // native minimize, maximize and close, in DIPs
 const ZOOM_STEP = 1.1;
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 2;
@@ -56,7 +51,6 @@ const PERMISSIONS_DISCORD = new Set([
 ]);
 
 let win = null;
-let controls = null;
 let state = { ...DEFAULT_STATE };
 const cssKeys = new Map();
 let cssQueue = Promise.resolve();
@@ -194,7 +188,6 @@ function toggle(key) {
   state[key] = !state[key];
   saveState();
   syncCss();
-  sendControlsState();
   log('info', 'toggled', { [key]: state[key] });
 }
 
@@ -202,7 +195,6 @@ function applyZoom() {
   win.webContents.setZoomFactor(state.zoom);
   // The native window controls sit over Discord's top bar, which scales with zoom.
   win.setTitleBarOverlay({ height: Math.round(TOP_BAR_HEIGHT * state.zoom) });
-  layoutControls();
 }
 
 function setZoom(factor) {
@@ -283,65 +275,6 @@ function onContextMenu(_event, params) {
   if (params.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' });
   else if (params.selectionText) items.push({ role: 'copy' });
   if (items.length) Menu.buildFromTemplate(items).popup({ window: win });
-}
-
-// ---------------------------------------------------------- controls strip
-
-// Two buttons of the shell's own, drawn over the right end of Discord's top
-// bar beside the native window controls. base.css reserves the space in the
-// bar. The bar is a drag region, but a child view is not part of it, so the
-// buttons take clicks.
-
-function sendControlsState() {
-  if (!controls) return;
-  controls.webContents.send('controls:state', {
-    serversCollapsed: state.serversCollapsed,
-    channelsCollapsed: state.channelsCollapsed,
-  });
-}
-
-// Follows the page zoom, as the top bar it sits on does.
-function layoutControls() {
-  if (!controls) return;
-  const [contentWidth] = win.getContentSize();
-  const width = Math.round(CONTROLS_WIDTH * state.zoom);
-  controls.setBounds({
-    x: contentWidth - WINDOW_CONTROLS_WIDTH - width,
-    y: 0,
-    width,
-    height: Math.round(TOP_BAR_HEIGHT * state.zoom),
-  });
-  controls.webContents.setZoomFactor(state.zoom);
-}
-
-function createControls() {
-  controls = new WebContentsView({
-    webPreferences: {
-      preload: path.join(__dirname, 'controls', 'preload.js'),
-      partition: 'shell-controls',
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  });
-  controls.setBackgroundColor('#00000000');
-  controls.webContents.on('did-finish-load', () => {
-    layoutControls();
-    sendControlsState();
-  });
-  controls.webContents
-    .loadFile(path.join(__dirname, 'controls', 'index.html'))
-    .catch((err) => log('error', 'controls strip failed to load', { error: String(err) }));
-  win.contentView.addChildView(controls);
-  layoutControls();
-}
-
-function onControlsToggle(event, list) {
-  if (!controls || event.sender !== controls.webContents) return;
-  if (list === 'servers') toggle('serversCollapsed');
-  else if (list === 'channels') toggle('channelsCollapsed');
-  else log('warn', 'unknown list from controls strip', { list });
-  win.webContents.focus(); // the click took the keyboard; hand it back to Discord
 }
 
 // ----------------------------------------------------------------- session
@@ -435,12 +368,6 @@ function createWindow() {
     log('error', 'renderer process gone', { reason: details.reason, exitCode: details.exitCode });
   });
 
-  createControls();
-  win.on('resize', layoutControls);
-  // Nothing of the shell's should float over a fullscreen video.
-  for (const name of ['enter-full-screen', 'enter-html-full-screen']) win.on(name, () => controls.setVisible(false));
-  for (const name of ['leave-full-screen', 'leave-html-full-screen']) win.on(name, () => controls.setVisible(true));
-
   win.on('system-context-menu', (event) => {
     event.preventDefault();
     shellMenu().popup({ window: win });
@@ -452,7 +379,6 @@ function createWindow() {
   });
   win.on('closed', () => {
     win = null;
-    controls = null;
   });
 
   if (state.maximized) win.maximize();
@@ -490,7 +416,6 @@ function start() {
   log('info', 'starting', { version: app.getVersion(), electron: process.versions.electron });
   state = loadState();
   setUpSession();
-  ipcMain.on('controls:toggle', onControlsToggle);
   createWindow();
 }
 

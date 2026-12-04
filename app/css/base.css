@@ -16,13 +16,12 @@ html::before {
 }
 
 /* Keep the top bar's right-hand buttons clear of the native window controls,
-   which are drawn over the top-right corner of the page, and of the shell's
-   own controls strip beside them (64px: CONTROLS_WIDTH in main.js). */
+   which are drawn over the top-right corner of the page. */
 :is([class^="base_"], [class*=" base_"]) > :is([class^="bar_"], [class*=" bar_"]) {
-  padding-inline-end: calc(100vw - env(titlebar-area-width, 100vw) + 64px + 12px) !important;
+  padding-inline-end: calc(100vw - env(titlebar-area-width, 100vw) + 12px) !important;
 }
 
 :is([class^="base_"], [class*=" base_"]) > :is([class^="bar_"], [class*=" bar_"])
   :is([class^="leadingGrow_"], [class*=" leadingGrow_"]) + :is([class^="trailing_"], [class*=" trailing_"]) {
-  inset-inline-end: calc(100vw - env(titlebar-area-width, 100vw) + 64px + 12px) !important;
+  inset-inline-end: calc(100vw - env(titlebar-area-width, 100vw) + 12px) !important;
 }

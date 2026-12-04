@@ -3,8 +3,7 @@
 // Smoke test for the shell. Run it through scripts/smoke.sh, which starts a
 // bare Electron on this file. It loads the real app with a throwaway profile,
 // so it only ever sees Discord's login page, and checks the plumbing: page
-// load, hotkeys, the controls strip, stylesheet injection and removal, zoom,
-// and drag regions.
+// load, hotkeys, stylesheet injection and removal, zoom, and drag regions.
 //
 // Unlike the app, this harness does run script in the page, to build a
 // stand-in for Discord's layout and read computed styles back.
@@ -30,9 +29,7 @@ const LAYOUT =
   '</div><div class="page_pog62O"></div></div></div>';
 
 const HIT_NAMES = { 0: 'nowhere', 1: 'client', 2: 'caption', 8: 'minimize', 9: 'maximize', 12: 'top', 20: 'close' };
-const WINDOW_CONTROLS_WIDTH = 138; // as in app/main.js
-const CONTROLS_WIDTH = 64;
-const TOP_BAR_HEIGHT = 32;
+const WINDOW_CONTROLS_WIDTH = 138; // native minimize, maximize and close, in DIPs
 
 const result = { checks: {}, notes: {} };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -178,7 +175,7 @@ async function run(win) {
   win.focus();
 
   // Base sheet: drag strip, and room in the top bar for the native window
-  // controls and the shell's controls strip.
+  // controls.
   notes.dragStrip = await page(
     `(() => { const s = getComputedStyle(document.documentElement, '::before'); ` +
       `return { region: s.getPropertyValue('app-region') || s.getPropertyValue('-webkit-app-region'), height: s.height, width: s.width }; })()`,
@@ -189,30 +186,14 @@ async function run(win) {
   );
   notes.windowControlsWidth = await page(`innerWidth - navigator.windowControlsOverlay.getTitlebarAreaRect().width`);
   checks.barClearsControls =
-    notes.windowControlsWidth > 0 &&
-    parseFloat(notes.barPaddingEnd) >= notes.windowControlsWidth + CONTROLS_WIDTH + 12;
+    notes.windowControlsWidth > 0 && Math.abs(parseFloat(notes.barPaddingEnd) - (notes.windowControlsWidth + 12)) <= 1;
   checks.windowControlsWidthAsAssumed = Math.abs(notes.windowControlsWidth - WINDOW_CONTROLS_WIDTH) <= 2;
-
-  // Controls strip: where it is, and what its buttons show.
-  const [strip] = win.contentView.children;
-  const stripPage = (js) => strip.webContents.executeJavaScript(js, true);
-  const pressed = () =>
-    stripPage(`[...document.querySelectorAll('button')].map((b) => b.id + '=' + b.getAttribute('aria-pressed')).join(' ')`);
-  const [contentWidth] = win.getContentSize();
-  notes.controlsStrip = strip.getBounds();
-  checks.controlsStripPlaced =
-    notes.controlsStrip.width === CONTROLS_WIDTH &&
-    notes.controlsStrip.height === TOP_BAR_HEIGHT &&
-    notes.controlsStrip.y === 0 &&
-    notes.controlsStrip.x + CONTROLS_WIDTH + WINDOW_CONTROLS_WIDTH === contentWidth;
-  checks.buttonsStartPressed = (await pressed()) === 'servers=true channels=true';
 
   // Collapse toggles by hotkey, on and off again.
   checks.listsShownInitially = (await shown('[class*="guilds_"]')) && (await shown('[class*="sidebarList_"]'));
   await press('1');
   checks.ctrl1HidesServers = !(await shown('[class*="guilds_"]')) && (await shown('[class*="sidebarList_"]'));
   checks.ctrl1Persisted = readState().serversCollapsed === true;
-  checks.hotkeyUpdatesButton = (await pressed()) === 'servers=false channels=true';
   await press('2');
   checks.ctrl2HidesChannels =
     !(await shown('[class*="sidebarList_"]')) && !(await shown('[class*="sidebarResizeHandle_"]'));
@@ -222,54 +203,33 @@ async function run(win) {
   await press('2');
   checks.togglingBackRestoresLists = (await shown('[class*="guilds_"]')) && (await shown('[class*="sidebarList_"]'));
 
-  // Zoom, which the controls strip follows.
+  // Zoom.
   await press('=');
   checks.ctrlEqualsZoomsIn = Math.abs(contents.getZoomFactor() - 1.1) < 0.001 && readState().zoom === 1.1;
-  checks.controlsStripFollowsZoom =
-    strip.getBounds().width === Math.round(CONTROLS_WIDTH * 1.1) &&
-    strip.getBounds().height === Math.round(TOP_BAR_HEIGHT * 1.1);
   await press('0');
   checks.ctrl0ResetsZoom = Math.abs(contents.getZoomFactor() - 1) < 0.001;
 
-  // The real window: hit-testing, clicks on the strip's buttons, a right-click
-  // on the drag region, and a picture.
+  // The real window: hit-testing, a right-click on the drag region, and a picture.
   win.setAlwaysOnTop(true);
   win.moveTop();
   await sleep(800);
   const area = win.getContentBounds();
   const at = (dx, dy) => screen.dipToScreenPoint({ x: Math.round(area.x + dx), y: Math.round(area.y + dy) });
   const mid = area.width / 2;
-  const stripMid = notes.controlsStrip.x + CONTROLS_WIDTH / 2;
   const points = {
     y1: at(mid, 1), y3: at(mid, 3), y5: at(mid, 5), y7: at(mid, 7), y9: at(mid, 9), y12: at(mid, 12),
     y16: at(mid, 16), y20: at(mid, 20),
     body: at(mid, 300),
-    stripAtDragHeight: at(stripMid, 9), // within the fallback drag strip's band, but the view is not draggable
-    leftOfStrip: at(notes.controlsStrip.x - 20, 9),
+    besideWindowControls: at(area.width - WINDOW_CONTROLS_WIDTH - 20, 9),
     minimize: at(area.width - 115, 16), maximize: at(area.width - 69, 16), close: at(area.width - 23, 16),
   };
   const hits = await hitTest(win, Object.values(points));
   notes.hitTest = Object.fromEntries(Object.keys(points).map((label, i) => [label, hits[i]]));
   notes.bounds = { window: win.getBounds(), content: area, scale: screen.getDisplayMatching(area).scaleFactor };
-  checks.topStripDrags = notes.hitTest.y9 === 'caption' && notes.hitTest.leftOfStrip === 'caption';
-  checks.controlsStripIsNotDraggable = notes.hitTest.stripAtDragHeight === 'client';
+  checks.topStripDrags = notes.hitTest.y9 === 'caption' && notes.hitTest.besideWindowControls === 'caption';
   checks.bodyIsClient = notes.hitTest.body === 'client';
   checks.nativeWindowControls =
     notes.hitTest.minimize === 'minimize' && notes.hitTest.maximize === 'maximize' && notes.hitTest.close === 'close';
-
-  const serversButton = at(notes.controlsStrip.x + 16, 16);
-  const channelsButton = at(notes.controlsStrip.x + 48, 16);
-  await leftClick(win, serversButton);
-  checks.clickHidesServers = !(await shown('[class*="guilds_"]')) && readState().serversCollapsed === true;
-  await leftClick(win, channelsButton);
-  checks.clickHidesChannels = !(await shown('[class*="sidebarList_"]')) && readState().channelsCollapsed === true;
-  checks.clickUpdatesButtons = (await pressed()) === 'servers=false channels=false';
-  checks.keyboardReturnsToDiscord = contents.isFocused();
-  await captureWindow(win, path.join(outDir, 'window-collapsed.png'));
-  await leftClick(win, serversButton);
-  await leftClick(win, channelsButton);
-  checks.clickingAgainRestoresLists =
-    (await shown('[class*="guilds_"]')) && (await shown('[class*="sidebarList_"]')) && readState().serversCollapsed === false;
 
   const popupsBefore = menuPopups;
   await rightClickCaption(win, points.y9);
