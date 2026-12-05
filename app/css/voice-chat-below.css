@@ -16,7 +16,16 @@
    also beats inline styles. Dragging the grip writes an inline height on the
    call, so the call's default height applies only while it has none (the
    attribute test below); once dragged, the inline height beats Discord's own
-   height:100%. */
+   height:100%.
+
+   That inline height outlives the drawer: closing it ends the scope but not
+   the inline value, which would keep the call short over an empty area. The
+   last rule therefore restores Discord's full height for a call left with an
+   inline height outside the scope, but only in the states (noChat_,
+   sidebarOpen_) where Discord's own stylesheet gives it height:100%; the
+   states where Discord's script sizes the call itself are left alone. The
+   inline value stays on the element, so reopening the drawer brings back the
+   dragged split. */
 
 :is([class^="chat_"], [class*=" chat_"]):has(> * > :is([class^="callContainer_"], [class*=" callContainer_"])):has(
     > :is([class^="layerContainer_"], [class*=" layerContainer_"])
@@ -72,4 +81,14 @@
       display: none !important;
     }
   }
+}
+
+/* Drawer closed after a drag: the call back to Discord's full height. */
+:is([class^="chat_"], [class*=" chat_"]):not(:has(
+    > :is([class^="layerContainer_"], [class*=" layerContainer_"])
+      > :is([class^="chatLayerWrapper_"], [class*=" chatLayerWrapper_"])
+      > :is([class^="floating_"], [class*=" floating_"])
+  ))
+  > :has(> :is([class^="callContainer_"], [class*=" callContainer_"])):is([class^="noChat_"], [class*=" noChat_"], [class^="sidebarOpen_"], [class*=" sidebarOpen_"]):is([style^="height"], [style*=" height"]) {
+  height: 100% !important;
 }
