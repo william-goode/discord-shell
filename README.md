@@ -30,6 +30,8 @@ The Electron version is pinned in `scripts/install.sh`. To move to a newer relea
 
 The small diagram of the window at the left end of the top bar shows and toggles the lists: click its first cell for the server list, its second for the channel list. A filled cell means that list is shown. Right-clicking the top bar opens all of the actions as a menu. Drag the top bar to move the window.
 
+In a voice channel whose chat drawer would float over the call, the chat sits below the call instead; drag the grip at the call's bottom-right corner to move the boundary between them.
+
 ## Screen share audio
 
 A shared window carries the sound of that window's application only. A shared screen carries everything Windows plays except the shell's own sound, so the voice call stays out of the stream. If the window's application cannot be found, its share falls back to the screen's audio.
@@ -39,6 +41,7 @@ A shared window carries the sound of that window's application only. A shared sc
 - `app/main.js`: the shell (window, hotkeys, permissions, stylesheet injection).
 - `app/controls/`: the layout map at the left end of the top bar (the shell's own page, with its preload).
 - `app/css/base.css`: always applied (drag strip, room in the top bar for the window controls).
+- `app/css/voice-chat-below.css`: always applied (a voice channel's floating chat drawer placed below the call).
 - `app/css/servers-collapsed.css`, `app/css/channels-collapsed.css`: applied while the matching list is hidden.
 - `scripts/install.sh`: installer and updater.
 - `scripts/smoke.sh`, `scripts/smoke.js`: smoke test.

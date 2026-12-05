@@ -1,0 +1,75 @@
+/* Always applied. A voice channel's chat below the stream instead of over it.
+
+   When the window is narrow, Discord floats a voice channel's chat drawer over
+   the right of the call. This puts the call on top and the chat in a band
+   below it, both at the channel area's full width, and lets the boundary
+   between them be dragged by the grip at the call's bottom-right corner.
+
+   It relies on this structure, inside the channel's "chat_" column (a flex
+   column): a direct child holding "callContainer_" (the call), and a
+   "layerContainer_" holding "chatLayerWrapper_" with "floating_" panels (the
+   floating drawer). A chat column without both, such as a text channel, a
+   thread or a drawer that is not floating, matches nothing here. The rules
+   are nested under that one scope.
+
+   Priorities: this sheet is injected with the user origin, where !important
+   also beats inline styles. Dragging the grip writes an inline height on the
+   call, so the call's default height applies only while it has none (the
+   attribute test below); once dragged, the inline height beats Discord's own
+   height:100%. */
+
+:is([class^="chat_"], [class*=" chat_"]):has(> * > :is([class^="callContainer_"], [class*=" callContainer_"])):has(
+    > :is([class^="layerContainer_"], [class*=" layerContainer_"])
+      > :is([class^="chatLayerWrapper_"], [class*=" chatLayerWrapper_"])
+      > :is([class^="floating_"], [class*=" floating_"])
+  ) {
+  /* The call: on top, 55% of the column until dragged, then the dragged
+     height, within limits that leave both parts usable. */
+  & > :has(> :is([class^="callContainer_"], [class*=" callContainer_"])) {
+    resize: vertical !important;
+    overflow: hidden !important;
+    min-height: 120px !important;
+    max-height: calc(100% - 160px) !important;
+  }
+
+  & > :has(> :is([class^="callContainer_"], [class*=" callContainer_"])):not([style^="height"], [style*=" height"]) {
+    height: 55% !important;
+  }
+
+  /* The grip: the corner that resizes the call, drawn so it can be found. */
+  & > :has(> :is([class^="callContainer_"], [class*=" callContainer_"]))::-webkit-resizer {
+    background:
+      linear-gradient(135deg, transparent 40%, rgb(255 255 255 / 0.7) 40% 50%, transparent 50% 65%, rgb(255 255 255 / 0.7) 65% 75%, transparent 75%),
+      rgb(0 0 0 / 0.6);
+  }
+
+  /* The layer holding the drawer: a band taking the rest of the column. */
+  & > :is([class^="layerContainer_"], [class*=" layerContainer_"]):has(> :is([class^="chatLayerWrapper_"], [class*=" chatLayerWrapper_"])) {
+    position: relative !important;
+    inset: auto !important;
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+  }
+
+  /* The column's empty content area would otherwise share the band's space. */
+  & > :is([class^="content_"], [class*=" content_"]) {
+    flex-grow: 0 !important;
+  }
+
+  /* The drawer fills the band. Discord's script sets an inline width on the
+     panels, which this overrides, so its width handle has nothing to do. */
+  & > :is([class^="layerContainer_"], [class*=" layerContainer_"]) > :is([class^="chatLayerWrapper_"], [class*=" chatLayerWrapper_"]) {
+    inset-inline-start: 0 !important;
+    width: auto !important;
+
+    & > :is([class^="floating_"], [class*=" floating_"]) {
+      inset-inline-start: 0 !important;
+      width: auto !important;
+      box-shadow: none !important;
+    }
+
+    & :is([class^="resizeHandle_"], [class*=" resizeHandle_"]) {
+      display: none !important;
+    }
+  }
+}

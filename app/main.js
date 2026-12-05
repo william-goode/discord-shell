@@ -182,6 +182,7 @@ function readSheet(name) {
 function syncCss() {
   const wanted = {
     base: true,
+    'voice-chat-below': true,
     'servers-collapsed': state.serversCollapsed,
     'channels-collapsed': state.channelsCollapsed,
   };
