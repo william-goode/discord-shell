@@ -1,6 +1,6 @@
 'use strict';
 
-// Preload for the shell's controls strip only. Discord's page has no preload.
+// Preload for the shell's layout map only. Discord's page has no preload.
 
 const { contextBridge, ipcRenderer } = require('electron');
 

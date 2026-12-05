@@ -7,8 +7,8 @@
 # It tests the files in this repo, not the installed copy, and runs them on its
 # own copy of the runtime, so it is safe while the installed app is open.
 #
-# Prints result.json; window.png and window-collapsed.png land beside it. Exit
-# 0 means every check passed.
+# Prints result.json; window.png and the state-*.png and corner-*.png pictures
+# of the four collapse states land beside it. Exit 0 means every check passed.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/install.sh"
 
