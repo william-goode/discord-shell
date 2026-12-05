@@ -30,6 +30,10 @@ The Electron version is pinned in `scripts/install.sh`. To move to a newer relea
 
 The small diagram of the window at the left end of the top bar shows and toggles the lists: click its first cell for the server list, its second for the channel list. A filled cell means that list is shown. Right-clicking the top bar opens all of the actions as a menu. Drag the top bar to move the window.
 
+## Screen share audio
+
+A shared window carries the sound of that window's application only. A shared screen carries everything Windows plays except the shell's own sound, so the voice call stays out of the stream. If the window's application cannot be found, its share falls back to the screen's audio.
+
 ## Layout
 
 - `app/main.js`: the shell (window, hotkeys, permissions, stylesheet injection).
