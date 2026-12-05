@@ -37,6 +37,12 @@ const ZOOM_STEP = 1.1;
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 2;
 const MAX_LOG_BYTES = 1024 * 1024;
+// Screen-share audio: everything Windows plays except the shell's own sound,
+// so the voice call is not fed back into the stream. This is Chromium's
+// device id (kLoopbackWithoutChromeId); Electron passes it through but its
+// docs list only 'loopback' and 'loopbackWithMute', so recheck it whenever
+// the Electron version moves.
+const SHARE_AUDIO = 'loopbackWithoutChrome';
 
 const DEFAULT_STATE = {
   bounds: null,
@@ -359,7 +365,8 @@ function onDisplayMediaRequest(request, callback) {
     if (answered) return;
     answered = true;
     try {
-      callback(source ? { video: source, ...(request.audioRequested ? { audio: 'loopback' } : {}) } : null);
+      callback(source ? { video: source, ...(request.audioRequested ? { audio: SHARE_AUDIO } : {}) } : null);
+      if (source) log('info', 'screen share granted', { source: source.name, audio: Boolean(request.audioRequested) });
     } catch (err) {
       log('error', 'screen share answer rejected', { source: source && source.name, error: String(err) });
     }
