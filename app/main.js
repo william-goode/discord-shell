@@ -19,6 +19,7 @@ const {
   session,
   shell,
 } = require('electron');
+const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -43,6 +44,13 @@ const MAX_LOG_BYTES = 1024 * 1024;
 // docs list only 'loopback' and 'loopbackWithMute', so recheck it whenever
 // the Electron version moves.
 const SHARE_AUDIO = 'loopbackWithoutChrome';
+// Window-share audio: only the sound of the window's process and its children,
+// as Discord's desktop client does it. Chromium's device id is
+// 'applicationLoopback:<pid>' with a decimal pid; it crashes the audio service
+// on anything else, so the pid is checked before use. Like SHARE_AUDIO, it is
+// not in Electron's docs: recheck it whenever the Electron version moves.
+const APPLICATION_AUDIO_PREFIX = 'applicationLoopback:';
+const PID_LOOKUP_TIMEOUT_MS = 3000;
 
 const DEFAULT_STATE = {
   bounds: null,
@@ -357,16 +365,76 @@ function permitted(permission, origin) {
   return PERMISSIONS_ANY_ORIGIN.has(permission) || (PERMISSIONS_DISCORD.has(permission) && isDiscordApp(origin));
 }
 
+// The process that owns a window, from the HWND in a desktopCapturer window id
+// ("window:<hwnd>:<n>"). Electron does not expose it and the app has no native
+// code, so PowerShell asks user32. The script goes base64-encoded, which spares
+// it Windows' command-line quoting.
+function windowPid(sourceId) {
+  return new Promise((resolve, reject) => {
+    const match = /^window:(\d+):/.exec(sourceId);
+    if (!match) {
+      reject(new Error('not a window id'));
+      return;
+    }
+    const script = [
+      'Add-Type -Namespace DiscordShell -Name User32 -MemberDefinition',
+      `'[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr hWnd, out uint pid);';`,
+      '$p = [uint32]0;',
+      `[void][DiscordShell.User32]::GetWindowThreadProcessId([System.IntPtr][int64]${match[1]}, [ref]$p);`,
+      '$p',
+    ].join(' ');
+    const powershell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    const args = ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
+    execFile(powershell, args, { timeout: PID_LOOKUP_TIMEOUT_MS, windowsHide: true }, (err, stdout) => {
+      if (err) {
+        reject(err);
+        return;
+      }
+      const text = stdout.trim();
+      const pid = Number(text);
+      // GetWindowThreadProcessId leaves 0 for a handle that is not a window.
+      if (!/^\d+$/.test(text) || pid === 0 || pid > 0xffffffff) reject(new Error(`no process for window: ${JSON.stringify(text)}`));
+      else resolve(pid);
+    });
+  });
+}
+
+// The audio for a granted share: a window carries its own application's sound,
+// a screen everything but the shell's. Never rejects: a failed lookup falls
+// back to the screen's audio rather than failing the share.
+async function shareAudio(source) {
+  if (!source.id.startsWith('window:')) return { id: SHARE_AUDIO, mode: 'system-without-shell' };
+  try {
+    const pid = await windowPid(source.id);
+    // The shell's own window: its sound is the voice call, so leave it out.
+    if (pid === process.pid) throw new Error('window belongs to the shell');
+    return { id: `${APPLICATION_AUDIO_PREFIX}${pid}`, mode: 'application', pid };
+  } catch (err) {
+    log('warn', 'window audio unavailable, sharing system audio without the shell', {
+      source: source.name,
+      error: String(err),
+    });
+    return { id: SHARE_AUDIO, mode: 'system-without-shell' };
+  }
+}
+
 // Screen share: a native menu listing screens and windows stands in for the
 // browser's picker.
 function onDisplayMediaRequest(request, callback) {
   let answered = false;
-  const answer = (source) => {
+  const answer = async (source) => {
     if (answered) return;
-    answered = true;
+    answered = true; // before the lookup, so the menu's cancel cannot overtake it
+    const audio = source && request.audioRequested ? await shareAudio(source) : null;
     try {
-      callback(source ? { video: source, ...(request.audioRequested ? { audio: SHARE_AUDIO } : {}) } : null);
-      if (source) log('info', 'screen share granted', { source: source.name, audio: Boolean(request.audioRequested) });
+      callback(source ? { video: source, ...(audio ? { audio: audio.id } : {}) } : null);
+      if (source) {
+        log('info', 'screen share granted', {
+          source: source.name,
+          audio: audio ? audio.mode : 'none',
+          ...(audio && audio.pid ? { pid: audio.pid } : {}),
+        });
+      }
     } catch (err) {
       log('error', 'screen share answer rejected', { source: source && source.name, error: String(err) });
     }
